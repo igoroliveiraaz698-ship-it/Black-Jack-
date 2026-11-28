@@ -1,204 +1,314 @@
 <!DOCTYPE html>
-<html>
-  <head>
-  	<meta charset="utf-8">
-    <title>BlackJack</title>
-  </head>
-  <body onload="start();">
-  	<script type="text/javascript" src="subclass.js"></script>
-    <script type="text/javascript">
-    
-    var SPADE  = 1;
-    var DIAMOND= 2;
-    var CLOVER = 3;
-    var HEART  = 4;
-    var CardAttribute = new Array(SPADE, DIAMOND, CLOVER, HEART);
-    
-    var STARTBEF = 0
-    var USERTURN = 1;
-    var DEALERTURN = 2;
-    var GAMEEND = 3;
-    
-	var Card = Object.subClass({
-		number:"",
-		attribute:"",
-		init:function(number, attribute){
-			this.number = number;
-			this.attribute = attribute;
-		},
-		getNumber:function(){
-			return this.number;
-		}
-	});
-	
-	var CardDeck = Object.subClass({
-		cards:"",
-		init:function(cards){
-			this.cards=cards;
-		},
-		take:function(number){
-			var ret = new Array();
-			for(var i=0; i<number; i++){
-				ret.push(this.cards.pop());
-			}
-			return ret;
-		},
-		add:function(card){
-			this.cards.push(card);
-		},
-		shuffle:function(){
-			this.cards.sort(function() {
-				return Math.random() - .5;
-			});
-		}
-	});
-	
-	var User = Object.subClass({
-		cards:"",
-		point:0,
-		init:function(cards){
-			this.cards = cards;
-			this.point = 0;
-		},
-		take:function(CardDeck){
-			var cards = CardDeck.take(1);
-			this.cards.push(cards.pop());
-		}
-	});
-	
-	var Player = User.subClass({});
-	
-	var Dealer = User.subClass({
-		takeJudge:function(){
-			var ret=false;
-			if(this.point<16){
-				ret = true;
-			}
-			return ret;
-		}
-	});
-	
-	var GameController = Object.subClass({
-		cardDeck:"",
-		player:"",
-		dealer:"",
-		status:"",
-		gameInit:function(){
-			var cards = new Array();
-			for(var i = 0; i < CardAttribute.length; i++){
-				var attribute = CardAttribute[i];
-				for(var j = 1; j < 14; j++){
-					var card = new Card(j, i);
-					cards.push(card);
-				}
-			}
-			this.cardDeck = new CardDeck(cards);
-			this.cardDeck.shuffle();
-			var playerCards = this.cardDeck.take(2);
-			var dealerCards = this.cardDeck.take(2);
-			
-			this.player = new Player(playerCards);
-			this.dealer = new Dealer(dealerCards);
-			
-			this.pointSet(this.player);
-			this.pointSet(this.dealer);
-			
-			this.status = USERTURN;
-			this.view();
-			var resultDiv = document.getElementById("result");
-			resultDiv.innerHTML ="";
-		},
-		pointSet:function(user){
-			var cards = user.cards;
-			var point = 0;
-			for(var i=0; i<cards.length; i++){
-				var num = cards[i].number;
-				if(num > 10){
-					point += 10;
-				}else{
-					point += num;
-				}
-			}
-			user.point = point;
-		},
-		userRequest:function(){
-			if(this.status == USERTURN){
-				this.player.take(this.cardDeck);
-				this.pointSet(this.player);
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Blackjack 21</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+        body {
+            background: radial-gradient(circle at center, #1e7e34 0%, #0d4219 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px 15px;
+            text-align: center;
+        }
+        header h1 {
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+            color: #ffd700;
+            text-shadow: 1px 2px 4px rgba(0,0,0,0.6);
+        }
+        .area-jogo {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin: auto 0;
+        }
+        .secao-mao {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 15px;
+        }
+        .titulo-mao {
+            font-size: 1.1rem;
+            margin-bottom: 12px;
+            font-weight: 600;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+        .badge-pontos {
+            background: #ffd700;
+            color: #111;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        .cartas-container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            min-height: 115px;
+        }
+        .carta {
+            width: 75px;
+            height: 110px;
+            background: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 6px;
+            font-weight: bold;
+            position: relative;
+            animation: aparecer 0.25s ease-out;
+        }
+        @keyframes aparecer {
+            from { transform: translateY(-10px) scale(0.95); opacity: 0; }
+            to { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        .carta.vermelha { color: #d32f2f; }
+        .carta.preta { color: #212121; }
+        .carta.oculta {
+            background: repeating-linear-gradient(
+                45deg,
+                #b71c1c,
+                #b71c1c 8px,
+                #8e0000 8px,
+                #8e0000 16px
+            );
+            border: 3px solid #fff;
+        }
+        .canto-superior {
+            font-size: 1rem;
+            text-align: left;
+            line-height: 1;
+        }
+        .naipe-centro {
+            font-size: 2rem;
+            line-height: 1;
+        }
+        .canto-inferior {
+            font-size: 1rem;
+            text-align: right;
+            line-height: 1;
+            transform: rotate(180deg);
+        }
+        #mensagem-status {
+            font-size: 1.25rem;
+            font-weight: bold;
+            min-height: 32px;
+            color: #ffd700;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            margin: 10px 0;
+        }
+        .controles {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            max-width: 400px;
+            width: 100%;
+            margin: 0 auto;
+        }
+        button {
+            padding: 15px;
+            font-size: 1.05rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        button:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        #btn-pedir { background: #2196f3; color: white; }
+        #btn-parar { background: #ff9800; color: white; }
+        #btn-novo {
+            grid-column: span 2;
+            background: #ffd700;
+            color: #111;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>♠️ BLACKJACK 21 ♥️</h1>
+    </header>
+
+    <div class="area-jogo">
+        <div class="secao-mao">
+            <div class="titulo-mao">
+                Dealer <span class="badge-pontos" id="pontos-dealer">0</span>
+            </div>
+            <div class="cartas-container" id="cartas-dealer"></div>
+        </div>
+
+        <div id="mensagem-status">Sua vez! Peça uma carta ou pare.</div>
+
+        <div class="secao-mao">
+            <div class="titulo-mao">
+                Você <span class="badge-pontos" id="pontos-jogador">0</span>
+            </div>
+            <div class="cartas-container" id="cartas-jogador"></div>
+        </div>
+    </div>
+
+    <div class="controles">
+        <button id="btn-pedir" onclick="pedirCarta()">Pedir Carta</button>
+        <button id="btn-parar" onclick="parar()">Parar</button>
+        <button id="btn-novo" onclick="novoJogo()">Novo Jogo</button>
+    </div>
+
+    <script>
+        const naipes = [
+            { simbolo: '♠', cor: 'preta' },
+            { simbolo: '♥', cor: 'vermelha' },
+            { simbolo: '♦', cor: 'vermelha' },
+            { simbolo: '♣', cor: 'preta' }
+        ];
+        const valores = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+        let baralho = [];
+        let maoJogador = [];
+        let maoDealer = [];
+        let jogoEncerrado = false;
+
+        function criarBaralho() {
+            baralho = [];
+            for (let naipe of naipes) {
+                for (let valor of valores) {
+                    baralho.push({ valor, simbolo: naipe.simbolo, cor: naipe.cor });
+                }
+            }
+            for (let i = baralho.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [baralho[i], baralho[j]] = [baralho[j], baralho[i]];
+            }
+        }
+
+        function calcularPontos(mao, esconderPrimeira = false) {
+            let pontos = 0;
+            let ases = 0;
+            let inicio = esconderPrimeira ? 1 : 0;
+
+            for (let i = inicio; i < mao.length; i++) {
+                let v = mao[i].valor;
+                if (v === 'A') {
+                    ases++;
+                    pontos += 11;
+                } else if (['K', 'Q', 'J'].includes(v)) {
+                    pontos += 10;
+                } else {
+                    pontos += parseInt(v);
+                }
+            }
+
+            while (pontos > 21 && ases > 0) {
+                pontos -= 10;
+                ases--;
+            }
+            return pontos;
+        }
+
+        function desenharCarta(carta, oculta = false) {
+            const div = document.createElement('div');
+            if (oculta) {
+                div.className = 'carta oculta';
+                return div;
+            }
+            div.className = `carta ${carta.cor}`;
+            div.innerHTML = `
+                <div class="canto-superior">${carta.valor}<br>${carta.simbolo}</div>
+                <div class="naipe-centro">${carta.simbolo}</div>
+                <div class="canto-inferior">${carta.valor}<br>${carta.simbolo}</div>
+            `;
+            return div;
+        }
+
+        function atualizarTela() {
+            const divDealer = document.getElementById('cartas-dealer');
+            const divJogador = document.getElementById('cartas-jogador');
+            divDealer.innerHTML = '';
+            divJogador.innerHTML = '';
+
+            maoDealer.forEach((carta, index) => {
+                const esconder = (!jogoEncerrado && index === 0);
+                divDealer.appendChild(desenharCarta(carta, esconder));
+            });
+
+            maoJogador.forEach(carta => {
+                divJogador.appendChild(desenharCarta(carta, false));
+            });
+
+            document.getElementById('pontos-dealer').textContent = calcularPontos(maoDealer, !jogoEncerrado);
+            document.getElementById('pontos-jogador').textContent = calcularPontos(maoJogador);
+
+            document.getElementById('btn-pedir').disabled = jogoEncerrado;
+            document.getElementById('btn-parar').disabled = jogoEncerrado;
+        }
+
+        function novoJogo() {
+            criarBaralho();
+            maoJogador = [baralho.pop(), baralho.pop()];
+            maoDealer = [baralho.pop(), baralho.pop()];
+            jogoEncerrado = false;
+            document.getElementById('mensagem-status').textContent = 'Sua vez! Peça uma carta ou pare.';
+
+            if (calcularPontos(maoJogador) === 21) {
+                parar();
+            } else {
+                atualizarTela();
+            }
+        }
+
+        function pedirCarta() {
+            if (jogoEncerrado) return;
+            maoJogador.push(baralho.pop());
+            const pontos = calcularPontos(maoJogador);
+
+            if (pontos > 21) {
+                jogoEncerrado = true;
+                document.getElementById('mensagem-status').textContent = '💥 Estourou! O Dealer venceu.';
+            } else if (pontos === 21) {
+                parar();
+                return;
+            }
+            atualizarTela();
+        }
+
+        function parar() {
+            if (jogoEncerrado) return;
+            jogoEncerrado = true;
+
+            while (calcularPontos(maoDealer) < 17) {
+                maoDealer.push(baralho.pop());
+            }
+
+            const ptsJogador = calcularPontos(maoJogador);
+            const ptsDealer = calcularPontos(maoDealer);
+            const status = document.getElementById('mensagem-status');
+
+            if (ptsDealer > 21) {
 				
-			}
-			this.view();
-			if(this.player.point > 21){
-				this.result(true);
-			}
-		},
-		dealerRequest:function(){
-			if(this.status == DEALERTURN){
-				while(this.dealer.takeJudge()){
-					this.dealer.take(this.cardDeck);
-					this.pointSet(this.dealer);
-				}
-				this.status = GAMEEND;
-			}
-			this.view();
-			this.result(false);
-		},
-		result:function(uTurn){
-			var resultDiv = document.getElementById("result");
-			if(uTurn && this.player.point > 22){
-				resultDiv.innerHTML ="あなたの負け";
-			}else if( this.dealer.point > 22){
-				resultDiv.innerHTML ="あなたの勝ち";
-			}else if( this.player.point > this.dealer.point){
-				resultDiv.innerHTML ="あなたの勝ち";
-			}else{
-				resultDiv.innerHTML ="あなたの負け";
-			}
-		},
-		view:function(){
-			var playerPoint = document.getElementById("playerPoint");
-			playerPoint.innerHTML = this.player.point;
-			var playerCards = this.player.cards;
-			var pCardDiv = document.createElement("div");
-			for(var i=0; i< playerCards.length; i++){
-				var pCard = document.createElement("div");
-				pCard.setAttribute("style", "border:#000000 solid 1px; width:30px; font-weight: bold; display: inline-block;");
-				pCard.innerHTML = playerCards[i].number;
-				pCardDiv.appendChild(pCard);
-			}
-			var playerCards = document.getElementById("playerCards");
-			playerCards.innerHTML = pCardDiv.innerHTML;
-			
-			var dealerPoint=document.getElementById("dealerPoint");
-			dealerPoint.innerHTML = this.dealer.point;
-			var dealerCards = this.dealer.cards;
-			var dCardDiv = document.createElement("div");
-			for(var i=0; i< dealerCards.length; i++){
-				var dCard = document.createElement("div");
-				dCard.setAttribute("style", "border:#000000 solid 1px; width:30px; font-weight: bold; display: inline-block;");
-				dCard.innerHTML = dealerCards[i].number;
-				dCardDiv.appendChild(dCard);
-			}
-			var dealerCards = document.getElementById("dealerCards");
-			dealerCards.innerHTML = dCardDiv.innerHTML;
-			
-		}
-		
-	});	
-	
-	var gameController = new GameController();
-	function start(){
-		gameController.gameInit();
-	}
-	    
-    </script>
-    <button onclick="gameController.userRequest();" >引く</button><button onclick="gameController.dealerRequest();">勝負</button><button onclick="gameController.gameInit();">新規</button></br>
-    player point:<div id="playerPoint" style="font-weight: bold; display: inline-block;"></div>
-    <div id="playerCards"></div>
-    
-    dealer point:<div id="dealerPoint" style="font-weight: bold; display: inline-block;"></div>
-    <div id="dealerCards"></div>
-    
-    <div id="result">
-  </body>
-</html>
